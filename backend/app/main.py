@@ -5,10 +5,12 @@ import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager, suppress
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
+from pathlib import Path
 
 from app import __version__
 from app.api.v1.router import router as v1_router
@@ -130,9 +132,33 @@ def create_app() -> FastAPI:
     app.include_router(v1_router, prefix="/api/v1")
     app.include_router(v2_router, prefix="/api/v2")
 
+    # Serve built frontend (React) so the login/control panel is reachable at /
+    frontend_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+    if frontend_dist.is_dir():
+        app.mount(
+            "/assets",
+            StaticFiles(directory=str(frontend_dist / "assets")),
+            name="assets",
+        )
+
     @app.get("/", tags=["meta"])
     async def root() -> dict[str, str]:
+        if frontend_dist.is_dir():
+            return FileResponse(str(frontend_dist / "index.html"))
         return {"name": settings.app_name, "version": __version__, "docs": "/docs"}
+
+    @app.get("/{full_path:path}")
+    async def spa_fallback(full_path: str):
+        """Serve index.html for all non-API routes (SPA fallback)."""
+        if full_path.startswith("api/") or full_path in {
+            "docs",
+            "openapi.json",
+            "docs/oauth2-redirect",
+        }:
+            raise HTTPException(status_code=404)
+        if frontend_dist.is_dir():
+            return FileResponse(str(frontend_dist / "index.html"))
+        raise HTTPException(status_code=404, detail="Frontend not built")
 
     return app
 
