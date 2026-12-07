@@ -1,7 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Database, Save, Server, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import {
+  AlertTriangle,
+  Database,
+  Lock,
+  Save,
+  Server,
+  ShieldCheck,
+  SlidersHorizontal,
+} from "lucide-react";
 import { api } from "../services/api";
 import { useAuth } from "../hooks/useAuth";
 import { PageHeader } from "../components/page-header";
@@ -21,6 +29,12 @@ export function SettingsPage() {
   const [retention, setRetention] = useState("0");
   const [maxMb, setMaxMb] = useState("25");
   const [rateLimit, setRateLimit] = useState("300");
+  const [smtpHost, setSmtpHost] = useState("");
+  const [smtpPort, setSmtpPort] = useState("1025");
+  const [smtpUsername, setSmtpUsername] = useState("");
+  const [smtpPassword, setSmtpPassword] = useState("");
+  const [smtpAuthRequired, setSmtpAuthRequired] = useState(false);
+  const [smtpStarttls, setSmtpStarttls] = useState(false);
 
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.settings.get });
 
@@ -29,6 +43,11 @@ export function SettingsPage() {
     setRetention(String(settings.data.retention_days));
     setMaxMb(String(Math.round((settings.data.smtp_max_message_size / 1024 / 1024) * 100) / 100));
     setRateLimit(String(settings.data.rate_limit_requests));
+    setSmtpHost(settings.data.smtp_host);
+    setSmtpPort(String(settings.data.smtp_port));
+    setSmtpUsername(settings.data.smtp_username ?? "");
+    setSmtpAuthRequired(settings.data.smtp_auth_required);
+    setSmtpStarttls(settings.data.smtp_starttls);
   }, [settings.data]);
 
   const save = useMutation({
@@ -43,6 +62,24 @@ export function SettingsPage() {
       toast.success("Settings saved");
     },
     onError: (error: Error) => toast.error("Could not save settings", error.message),
+  });
+
+  const saveSmtp = useMutation({
+    mutationFn: () =>
+      api.settings.update({
+        smtp_host: smtpHost.trim(),
+        smtp_port: Number(smtpPort) || 1025,
+        smtp_auth_required: smtpAuthRequired,
+        smtp_username: smtpUsername.trim(),
+        ...(smtpPassword ? { smtp_password: smtpPassword } : {}),
+        smtp_starttls: smtpStarttls,
+      }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["settings"], updated);
+      setSmtpPassword("");
+      toast.success("SMTP settings saved");
+    },
+    onError: (error: Error) => toast.error("Could not save SMTP settings", error.message),
   });
 
   const onSubmit = (event: FormEvent) => {
@@ -208,6 +245,21 @@ export function SettingsPage() {
                     {data.smtp_auth_required ? "Required" : "None"}
                   </Badge>
                 </Row>
+                <Row label="SMTP username">
+                  <span className="font-mono text-[11px] text-foreground">
+                    {data.smtp_username ?? "—"}
+                  </span>
+                </Row>
+                <Row label="SMTP password">
+                  <Badge variant={data.has_smtp_password ? "success" : "default"}>
+                    {data.has_smtp_password ? "Set" : "Not set"}
+                  </Badge>
+                </Row>
+                <Row label="SMTP STARTTLS">
+                  <Badge variant={data.smtp_starttls ? "success" : "default"}>
+                    {data.smtp_starttls ? "On" : "Off"}
+                  </Badge>
+                </Row>
                 <Row label="Max message">
                   <span className="text-foreground">
                     {formatBytes(data.smtp_max_message_size)}
@@ -220,6 +272,97 @@ export function SettingsPage() {
                       : `${data.rate_limit_requests} / min`}
                   </span>
                 </Row>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex items-center gap-2">
+                <CardTitle>SMTP relay config</CardTitle>
+                <p className="text-xs text-muted">
+                  Stored in the database, not in environment variables. Requires backend restart
+                  to take effect on the SMTP listener.
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <form onSubmit={(event) => { event.preventDefault(); saveSmtp.mutate(); }}>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <Label htmlFor="smtpHost">Host</Label>
+                      <Input
+                        id="smtpHost"
+                        value={smtpHost}
+                        onChange={(e) => setSmtpHost(e.target.value)}
+                        disabled={!isAdmin}
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="smtpPort">Port</Label>
+                      <Input
+                        id="smtpPort"
+                        type="number"
+                        value={smtpPort}
+                        onChange={(e) => setSmtpPort(e.target.value)}
+                        disabled={!isAdmin}
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="smtpUsername">Username</Label>
+                      <Input
+                        id="smtpUsername"
+                        value={smtpUsername}
+                        onChange={(e) => setSmtpUsername(e.target.value)}
+                        disabled={!isAdmin}
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="smtpPassword">Password</Label>
+                      <Input
+                        id="smtpPassword"
+                        type="password"
+                        value={smtpPassword}
+                        onChange={(e) => setSmtpPassword(e.target.value)}
+                        disabled={!isAdmin}
+                        placeholder="Leave blank to keep current"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2 items-end">
+                    <div className="flex items-center gap-2">
+                      <input
+                        id="smtpAuthRequired"
+                        type="checkbox"
+                        checked={smtpAuthRequired}
+                        onChange={(e) => setSmtpAuthRequired(e.target.checked)}
+                        disabled={!isAdmin}
+                      />
+                      <Label htmlFor="smtpAuthRequired">Auth required</Label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        id="smtpStarttls"
+                        type="checkbox"
+                        checked={smtpStarttls}
+                        onChange={(e) => setSmtpStarttls(e.target.checked)}
+                        disabled={!isAdmin}
+                      />
+                      <Label htmlFor="smtpStarttls">STARTTLS</Label>
+                    </div>
+                  </div>
+                  {isAdmin && (
+                    <Button
+                      type="submit"
+                      loading={saveSmtp.isPending}
+                      disabled={!isAdmin}
+                    >
+                      <Save className="h-4 w-4" /> Save SMTP config
+                    </Button>
+                  )}
+                  {!isAdmin && (
+                    <p className="text-[11px] text-muted">
+                      Admin access is required to change SMTP settings.
+                    </p>
+                  )}
+                </form>
               </CardContent>
             </Card>
 

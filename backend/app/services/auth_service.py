@@ -32,7 +32,7 @@ def _aware(dt: datetime) -> datetime:
 
 
 async def ensure_bootstrap_admin(session: AsyncSession) -> None:
-    """Create the initial super-admin if the user table is empty."""
+    """Create the initial super-admin and a default viewer if the user table is empty."""
     repo = UserRepository(session)
     if await repo.count() > 0:
         return
@@ -42,7 +42,14 @@ async def ensure_bootstrap_admin(session: AsyncSession) -> None:
         role="superadmin",
         full_name="Administrator",
     )
+    await repo.create(
+        email="user@pymailhog.dev",
+        hashed_password=hash_password("user"),
+        role="viewer",
+        full_name="User",
+    )
     log.warning("Created bootstrap super-admin %s (change the password!)", settings.admin_email)
+    log.warning("Created default viewer user@pymailhog.dev / user (change the password!)")
 
 
 async def authenticate(session: AsyncSession, email: str, password: str) -> User:

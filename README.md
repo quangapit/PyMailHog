@@ -13,6 +13,7 @@ Point your app's SMTP at port **1025**, open the UI at **http://localhost:3000**
 - **Email detail** with sandboxed HTML iframe, plain text, raw, headers, attachments, release dialog.
 - **SMTP relay** — store relays (encrypted passwords), test connections, send test mail, release inbox messages to a relay, delivery history.
 - **Send & Reply** — compose a plain-text email and deliver it through a relay; Reply pre-fills recipient and subject from a captured message.
+- **Runtime SMTP config** — admin can update SMTP host/port/auth/username/password/STARTTLS via Settings (stored in DB, not env only). SMTP password is never echoed back by the API.
 - **Storage** — everything persists in one local SQLite file, `db.db` (`memory`/`file` remain optional dev backends).
 - **Auth & RBAC** — superadmin / admin / viewer, JWT access + rotating refresh tokens, hashed passwords, audit log.
 - **Dashboard** — counters, service health, message timeseries chart, live activity feed.
@@ -56,7 +57,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
-On first start a superadmin is created from `ADMIN_EMAIL` / `ADMIN_PASSWORD` (defaults `admin@pymailhog.dev` / `admin` — change them).
+On first start a superadmin is created from `ADMIN_EMAIL` / `ADMIN_PASSWORD` (defaults `admin@pymailhog.dev` / `admin`), plus a default viewer `user@pymailhog.dev` / `user`. Change both passwords.
 
 ### Frontend
 
@@ -76,6 +77,7 @@ All configuration is via environment variables (see `.env.example` for the full 
 | `SECRET_KEY` | dev value | JWT signing key — **required** in production |
 | `ENCRYPTION_KEY` | — | Fernet key for relay passwords — **required** in production |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | `admin@pymailhog.dev` / `admin` | Bootstrap superadmin |
+| Default viewer | `user@pymailhog.dev` / `user` | Created on first start alongside superadmin |
 | `DB_PATH` | `backend/db.db` | Local SQLite file. `DATABASE_URL` is ignored — no external database |
 | `STORAGE_BACKEND` | `sql` | Keep `sql` to store messages in `db.db` |
 | `STORAGE_PATH` | `./data/mail` | Used by the `file` backend |

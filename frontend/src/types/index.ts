@@ -192,6 +192,9 @@ export interface AppSettings {
   smtp_host: string;
   smtp_port: number;
   smtp_auth_required: boolean;
+  smtp_username: string | null;
+  has_smtp_password: boolean;
+  smtp_starttls: boolean;
   smtp_max_message_size: number;
   rate_limit_requests: number;
   environment: string;
@@ -201,6 +204,12 @@ export interface SettingsUpdate {
   retention_days?: number;
   smtp_max_message_size?: number;
   api_rate_limit_requests?: number;
+  smtp_host?: string;
+  smtp_port?: number;
+  smtp_auth_required?: boolean;
+  smtp_username?: string;
+  smtp_password?: string;
+  smtp_starttls?: boolean;
 }
 
 export interface Health {

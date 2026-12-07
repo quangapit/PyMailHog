@@ -15,6 +15,9 @@ def to_out() -> RuntimeSettingsOut:
         smtp_max_message_size=app_settings.smtp_max_message_size,
         rate_limit_requests=app_settings.rate_limit_requests,
         environment=app_settings.environment,
+        smtp_username=app_settings.smtp_username or None,
+        has_smtp_password=bool(app_settings.smtp_password),
+        smtp_starttls=app_settings.smtp_starttls,
     )
 
 
@@ -22,6 +25,12 @@ _APPLIERS = {
     "retention_days": ("retention_days", int),
     "smtp_max_message_size": ("smtp_max_message_size", int),
     "rate_limit_requests": ("rate_limit_requests", int),
+    "smtp_host": ("smtp_host", str),
+    "smtp_port": ("smtp_port", int),
+    "smtp_auth_required": ("smtp_auth_required", bool),
+    "smtp_username": ("smtp_username", str),
+    "smtp_password": ("smtp_password", str),
+    "smtp_starttls": ("smtp_starttls", bool),
 }
 
 

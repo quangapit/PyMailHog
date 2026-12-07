@@ -1,5 +1,17 @@
 # PyMailHog — DECISIONS
 
+## 2026-12-07 Default viewer account
+Choice: bootstrap creates a default viewer `user@pymailhog.dev` / `user` alongside the
+super-admin when the user table is empty. Reason: give non-admin users a working account out
+of the box. Rejected: only creating super-admin (viewers would have no login).
+
+## 2026-12-07 Runtime SMTP config in DB
+Choice: SMTP host/port/auth/username/password/starttls are persisted in the `settings` table
+and updatable by admin via `PATCH /settings`, not only via environment variables. Password is
+never returned by the API (`has_smtp_password` boolean instead). Reason: let admins change
+relay settings without editing `.env` and restarting. Rejected: storing SMTP password in plain
+text without warning — mitigated by never echoing it back and advising rotation.
+
 ## 2026-12-07 Compose send
 Choice: `POST /relay/send` builds a plain-text `EmailMessage` and sends it through the chosen
 (default) relay with `max_attempts=1`; the UI adds a Send page and a Reply button that pre-fills

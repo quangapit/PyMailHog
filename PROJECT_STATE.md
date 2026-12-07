@@ -10,7 +10,8 @@ Postgres/Redis services are in the default stack.
 
 ## Completed — backend (verified)
 - FastAPI app, REST API (incl. `POST /relay/send` compose), OpenAPI docs at /docs.
-- RBAC auth (PyJWT HS256 access + rotating refresh, bcrypt, audit log), bootstrap superadmin.
+- RBAC auth (PyJWT HS256 access + rotating refresh, bcrypt, audit log), bootstrap superadmin + default viewer (user@pymailhog.dev / user).
+- Runtime SMTP config storable in DB and updatable by admin via PATCH /settings (not env-only).
 - SMTP receive via aiosmtpd on the app's asyncio loop (port 1025 default).
 - StorageProvider: sql (SQLAlchemy async), memory, file; factory by STORAGE_BACKEND.
 - MIME parser (stdlib email): text/html/headers/attachments/raw.
@@ -24,7 +25,7 @@ Postgres/Redis services are in the default stack.
 ## Completed — frontend (verified)
 - React 18 + TS + Vite 8 + Tailwind v3 + TanStack Query v5 + Recharts + lucide + react-router 7.
 - 12 pages incl. login, dashboard, inbox, email detail (sandboxed iframe), send composer, SMTP,
-  relay, storage, API mgmt, activity logs, users, settings. Reply pre-fills Send. Viewer role hides admin UI.
+  relay, storage, API mgmt, activity logs, users, settings. Settings page now edits SMTP relay config. Reply pre-fills Send. Viewer role hides admin UI.
 - `npm install` OK, `npm run build` (tsc + vite) exit 0, `npm audit` 0 vulnerabilities.
 - Browser E2E by subagent: login, SSE realtime inbox update, sandbox blocks <script>, token refresh,
   theme persistence, inbox search/pagination, users/relay CRUD, settings save, role hiding.
