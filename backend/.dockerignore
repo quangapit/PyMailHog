@@ -1,0 +1,11 @@
+.venv
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+_test.db
+_alembic.db
+_smoke.db
+*.sqlite3
+.env
+data/
