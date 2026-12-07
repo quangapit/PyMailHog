@@ -34,6 +34,9 @@ Postgres/Redis services are in the default stack.
 - backend Dockerfile + entrypoint (alembic upgrade head then uvicorn), docker-compose
   (backend/frontend/nginx + one `maildata` volume holding db.db), docker/nginx.conf +
   frontend-static.conf, .env.example.
+- `frontend/dist` build artifacts are tracked in git (force-added despite
+  `frontend/.gitignore` excluding `dist/`) so the built frontend is always available
+  without a build step at deploy time.
 
 ## Next step (needs Docker)
 `cp .env.example .env`, set SECRET_KEY/ENCRYPTION_KEY/ADMIN_PASSWORD,

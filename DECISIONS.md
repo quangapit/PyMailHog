@@ -76,3 +76,10 @@ react-router-dom 7.18.7. Shadcn-style components hand-written with Tailwind (no 
 Reason: matches the required stack; react-router 7.18.7 chosen because 6.x carries a high
 ReDoS / open-redirect advisory (npm audit clean at 7.18.7). Declarative API is unchanged.
 HTML mail renders in `<iframe sandbox="">` (scripts disabled) — never dangerouslySetInnerHTML.
+
+## 2026-12-08 Track frontend/dist in git
+Choice: force-add and commit the `frontend/dist` build artifacts to git despite
+`frontend/.gitignore` excluding `dist/`. Reason: the built frontend is always
+available in the repo for deployment without running `npm run build` in every
+environment. Rejected: leaving dist untracked (requires a build step at deploy
+time and a working Node/npm toolchain).
