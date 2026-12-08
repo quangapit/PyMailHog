@@ -61,6 +61,7 @@ async def outgoing_smtp(
             port=r.port,
             username=r.username,
             encryption=r.encryption,
+            provider=r.provider,
             sender=r.sender,
             timeout=r.timeout,
             is_default=r.is_default,

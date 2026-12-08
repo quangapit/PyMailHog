@@ -16,6 +16,9 @@ Postgres/Redis services are in the default stack.
 - StorageProvider: sql (SQLAlchemy async), memory, file; factory by STORAGE_BACKEND.
 - MIME parser (stdlib email): text/html/headers/attachments/raw.
 - Relay configs (Fernet-encrypted passwords), test, send-test, release, delivery history (relay_logs).
+- Relay supports two providers: `smtp` (default, existing aiosmtplib) and `http` (Resend HTTP API) —
+  added `provider` column to `relay_configs` + migration `b2c3d4e5f6a7`. HTTP provider avoids Render's
+  outbound SMTP port block (port 587 timed out on `smtp.gmail.com`).
 - SSE /api/v1/events + WebSocket /api/v2/websocket; MailHog v2 compat router.
 - Alembic migrations (initial schema + relay_logs); `alembic upgrade head` applies clean.
 - 34/34 pytest pass: MIME, all 3 storage backends, API, compose/send + relay, auth/RBAC, refresh rotation,

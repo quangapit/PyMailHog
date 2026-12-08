@@ -17,6 +17,8 @@ class RelayConfig(Base, TimestampMixin):
     password_enc: Mapped[str] = mapped_column(Text, default="", nullable=False)
     # none | starttls | ssl
     encryption: Mapped[str] = mapped_column(String(16), default="starttls", nullable=False)
+    # smtp | http
+    provider: Mapped[str] = mapped_column(String(16), default="smtp", nullable=False)
     sender: Mapped[str] = mapped_column(String(255), default="noreply@pymailhog.dev", nullable=False)
     timeout: Mapped[int] = mapped_column(Integer, default=30, nullable=False)
     is_default: Mapped[bool] = mapped_column(default=False, nullable=False)

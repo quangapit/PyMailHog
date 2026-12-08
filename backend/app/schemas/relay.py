@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 Encryption = Literal["none", "starttls", "ssl"]
+Provider = Literal["smtp", "http"]
 
 
 class RelayConfigIn(BaseModel):
@@ -15,6 +16,7 @@ class RelayConfigIn(BaseModel):
     username: str = ""
     password: str = ""
     encryption: Encryption = "starttls"
+    provider: Provider = "smtp"
     sender: EmailStr = "noreply@pymailhog.dev"
     timeout: int = Field(default=30, ge=1, le=300)
     is_default: bool = False
@@ -29,6 +31,7 @@ class RelayConfigOut(BaseModel):
     port: int
     username: str
     encryption: str
+    provider: str
     sender: str
     timeout: int
     is_default: bool

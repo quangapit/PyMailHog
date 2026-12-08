@@ -77,6 +77,14 @@ Reason: matches the required stack; react-router 7.18.7 chosen because 6.x carri
 ReDoS / open-redirect advisory (npm audit clean at 7.18.7). Declarative API is unchanged.
 HTML mail renders in `<iframe sandbox="">` (scripts disabled) — never dangerouslySetInnerHTML.
 
+## 2026-12-08 HTTP email provider for relay (Resend)
+Choice: add a second relay provider `http` (Resend HTTP API) alongside the existing `smtp`
+provider, with a new `provider` column on `relay_configs` (default `smtp`). Reason: Render
+web services block outbound SMTP port 587 (`Timed out connecting to smtp.gmail.com:587`),
+so SMTP relay cannot work on Render; HTTP API email works fine. Rejected: keeping SMTP-only
+(relay would fail on Render); opening a second public port on Render (not supported by a
+single `web` service).
+
 ## 2026-12-08 Track frontend/dist in git
 Choice: force-add and commit the `frontend/dist` build artifacts to git despite
 `frontend/.gitignore` excluding `dist/`. Reason: the built frontend is always

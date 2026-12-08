@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import asyncio
+import email
+import os
 from email.message import EmailMessage
 
 import aiosmtplib
+import httpx
 
 from app.core.crypto import decrypt_secret
 from app.core.logging import get_logger
@@ -16,6 +19,10 @@ log = get_logger(__name__)
 
 MAX_ATTEMPTS = 3
 _BACKOFF_SECONDS = (1, 3)
+
+# HTTP email provider (Resend). Kept optional: only used when provider == "http".
+RESEND_API_URL = "https://api.resend.com/emails"
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
 
 
 def _client(
@@ -58,7 +65,7 @@ async def test_connection(
         await _safe_close(client)
 
 
-async def send_raw(
+async def send_http(
     *,
     host: str,
     port: int,
@@ -67,10 +74,88 @@ async def send_raw(
     encryption: str,
     sender: str,
     recipient: str,
+    subject: str,
+    body: str,
+    timeout: int = 30,
+) -> RelayResult:
+    """Send via HTTP email API (Resend). SMTP connection fields are ignored."""
+    if not RESEND_API_KEY:
+        return RelayResult(ok=False, detail="RESEND_API_KEY not configured")
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            resp = await client.post(
+                RESEND_API_URL,
+                headers={
+                    "Authorization": f"Bearer {RESEND_API_KEY}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "from": sender,
+                    "to": [recipient],
+                    "subject": subject,
+                    "text": body,
+                },
+            )
+        if resp.is_success:
+            return RelayResult(ok=True, detail="Message sent via HTTP email API", attempts=1)
+        return RelayResult(
+            ok=False,
+            detail=f"HTTP {resp.status_code}: {resp.text[:200]}",
+            attempts=1,
+        )
+    except Exception as exc:  # noqa: BLE001 - surface provider error to admin
+        return RelayResult(ok=False, detail=str(exc)[:500], attempts=1)
+
+
+async def send_raw(
+    *,
+    host: str,
+    port: int,
+    username: str,
+    password: str,
+    encryption: str,
+    provider: str = "smtp",
+    sender: str,
+    recipient: str,
     raw: bytes,
     timeout: int = 30,
     max_attempts: int = MAX_ATTEMPTS,
 ) -> RelayResult:
+    if provider == "http":
+        # HTTP provider does not use SMTP; reconstruct fields from the raw MIME.
+        try:
+            msg = email.message_from_bytes(raw)
+        except Exception:  # noqa: BLE001
+            msg = None
+        subject = msg["Subject"] if msg is not None else ""
+        body = ""
+        if msg is not None:
+            if msg.is_multipart():
+                for part in msg.walk():
+                    if part.get_content_type() == "text/plain":
+                        body = part.get_payload(decode=True).decode(
+                            part.get_content_charset() or "utf-8", errors="replace"
+                        )
+                        break
+            else:
+                body = msg.get_payload(decode=True).decode(
+                    msg.get_content_charset() or "utf-8", errors="replace"
+                )
+        if not body:
+            body = raw.decode("utf-8", errors="replace")
+        return await send_http(
+            host=host,
+            port=port,
+            username=username,
+            password=password,
+            encryption=encryption,
+            sender=sender,
+            recipient=recipient,
+            subject=subject or "",
+            body=body,
+            timeout=timeout,
+        )
+
     last_error = ""
     for attempt in range(1, max_attempts + 1):
         client = _client(host, port, encryption, timeout, username, password)
@@ -98,6 +183,7 @@ async def send_composed(
     username: str,
     password: str,
     encryption: str,
+    provider: str = "smtp",
     sender: str,
     recipient: str,
     subject: str,
@@ -116,6 +202,7 @@ async def send_composed(
         username=username,
         password=password,
         encryption=encryption,
+        provider=provider,
         sender=sender,
         recipient=recipient,
         raw=msg.as_bytes(),
@@ -143,6 +230,7 @@ async def relay_message(
         username=relay.username,
         password=password if password is not None else decrypt_secret(relay.password_enc),
         encryption=relay.encryption,
+        provider=relay.provider,
         sender=relay.sender,
         recipient=recipient,
         raw=record.raw.encode("utf-8", errors="replace"),
@@ -168,21 +256,38 @@ async def send_test_email(
     username: str,
     password: str,
     encryption: str,
+    provider: str = "smtp",
     sender: str,
     recipient: str,
     timeout: int = 15,
 ) -> RelayResult:
+    subject = "PyMailHog SMTP relay test"
+    body = "This is a test message sent by PyMailHog to verify SMTP relay settings."
+    if provider == "http":
+        return await send_http(
+            host=host,
+            port=port,
+            username=username,
+            password=password,
+            encryption=encryption,
+            sender=sender,
+            recipient=recipient,
+            subject=subject,
+            body=body,
+            timeout=timeout,
+        )
     msg = EmailMessage()
     msg["From"] = sender
     msg["To"] = recipient
-    msg["Subject"] = "PyMailHog SMTP relay test"
-    msg.set_content("This is a test message sent by PyMailHog to verify SMTP relay settings.")
+    msg["Subject"] = subject
+    msg.set_content(body)
     return await send_raw(
         host=host,
         port=port,
         username=username,
         password=password,
         encryption=encryption,
+        provider=provider,
         sender=sender,
         recipient=recipient,
         raw=msg.as_bytes(),
