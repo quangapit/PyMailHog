@@ -91,6 +91,57 @@ All configuration is via environment variables (see `.env.example` for the full 
 | `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW_SECONDS` | `300` / `60` | |
 | `LOG_LEVEL` / `LOG_JSON` | `INFO` / `false` | |
 
+## Gửi mail thật (Relay)
+
+PyMailHog chỉ **lưu** mail đến port 1025. Để forward mail ra người nhận thực sự, admin cấu hình một relay tại `PATCH /settings` hoặc trang Settings trong UI.
+
+Hai provider được hỗ trợ:
+
+| Provider | Dùng cho | Lưu ý |
+|----------|----------|-------|
+| `smtp` | VPS / máy chủ riêng | Kết nối SMTP tiêu chỉ. **Không hoạt động trên Render** vì Render chặn cổng outbound 587. |
+| `http` | Render (khuyên dùng) | Gửi qua HTTP API (Resend). Không cần mở cổng SMTP, hoạt động ổn định trên Render. |
+
+### Ví dụ 1 — Trên Render (khuyên dùng)
+
+1. Tạo tài khoản [Resend](https://resend.com), lấy `RESEND_API_KEY`.
+2. Thiết lập env var trên Render: `RESEND_API_KEY=re_xxxxxxxxxxxx`.
+3. Trong UI PyMailHog → Settings → Relay, thêm relay mới:
+   - Tên: `resend`
+   - Provider: `http`
+   - Host/Port/Encryption: để trống (bỏ qua với provider `http`)
+   - Username/Password: để trống (bỏ qua với provider `http`)
+   - Sender: `onboarding@resend.dev` (hoặc domain đã xác thực trên Resend)
+4. Ấn **Test connection**, sau đó **Send test mail**.
+
+Nếu chọn provider `smtp` trên Render, bạn sẽ gặp lỗi:
+```
+Timed out connecting to smtp.gmail.com on port 587
+```
+đó là do Render chặn cổng outbound SMTP — hãy chuyển sang provider `http`.
+
+### Ví dụ 2 — Trên VPS (SMTP Gmail)
+
+1. Bật 2-Step Verification trên Google Account, tạo **App Password** (không dùng mật khẩu thường).
+2. Thiết lập env var trên VPS:
+   ```bash
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_USERNAME=you@gmail.com
+   SMTP_PASSWORD=<app-password>
+   SMTP_STARTTLS=true
+   ```
+3. Trong UI → Settings → Relay, thêm relay:
+   - Tên: `gmail`
+   - Provider: `smtp`
+   - Host: `smtp.gmail.com`, Port: `587`, Encryption: `starttls`
+   - Username/Password: `you@gmail.com` / `<app-password>`
+   - Sender: `you@gmail.com`
+
+### Lưu ý bảo mật
+- Mật khẩu relay được mã hóa Fernet trong CSDL (`ENCRYPTION_KEY`), không bao giờ được API trả về (chỉ trả `has_password`).
+- Trong production hãy đặt `ENVIRONMENT=production`, `SECRET_KEY` ≥ 32 ký tự, `ENCRYPTION_KEY`, và đổi `ADMIN_PASSWORD` khác `admin`, nếu không ứng dụng sẽ từ chối khởi động.
+
 ## API overview
 
 Base path `/api/v1`. Interactive docs at `/docs`.
