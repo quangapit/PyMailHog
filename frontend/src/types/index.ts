@@ -135,6 +135,7 @@ export interface SmtpConfig {
 }
 
 export type Encryption = "none" | "starttls" | "ssl";
+export type Provider = "smtp" | "http";
 
 export interface Relay {
   id: number;
@@ -143,6 +144,7 @@ export interface Relay {
   port: number;
   username: string;
   encryption: Encryption;
+  provider: Provider;
   sender: string;
   timeout: number;
   is_default: boolean;
@@ -157,6 +159,7 @@ export interface RelayInput {
   username: string;
   password: string;
   encryption: Encryption;
+  provider: Provider;
   sender: string;
   timeout: number;
   is_default: boolean;

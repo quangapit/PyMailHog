@@ -11,7 +11,7 @@ import {
   Trash2,
   Zap,
 } from "lucide-react";
-import type { Encryption, Relay, RelayInput } from "../types";
+import type { Encryption, Provider, Relay, RelayInput } from "../types";
 import { api } from "../services/api";
 import { useAuth } from "../hooks/useAuth";
 import { AccessDenied } from "../components/access-denied";
@@ -36,6 +36,7 @@ interface RelayForm {
   username: string;
   password: string;
   encryption: Encryption;
+  provider: Provider;
   sender: string;
   timeout: string;
   is_default: boolean;
@@ -48,6 +49,7 @@ const EMPTY_FORM: RelayForm = {
   username: "",
   password: "",
   encryption: "starttls",
+  provider: "smtp",
   sender: "noreply@pymailhog.dev",
   timeout: "30",
   is_default: false,
@@ -61,6 +63,7 @@ function formFromRelay(relay: Relay): RelayForm {
     username: relay.username,
     password: "",
     encryption: relay.encryption,
+    provider: relay.provider,
     sender: relay.sender,
     timeout: String(relay.timeout),
     is_default: relay.is_default,
@@ -75,6 +78,7 @@ function toPayload(form: RelayForm): RelayInput {
     username: form.username.trim(),
     password: form.password,
     encryption: form.encryption,
+    provider: form.provider,
     sender: form.sender.trim(),
     timeout: Number(form.timeout) || 30,
     is_default: form.is_default,
@@ -154,6 +158,7 @@ export function RelayPage() {
         username: relay.username,
         password: "",
         encryption: relay.encryption,
+        provider: relay.provider,
         sender: relay.sender,
         timeout: relay.timeout,
         is_default: true,
@@ -396,8 +401,8 @@ export function RelayPage() {
       <Dialog
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={editing ? `Edit ${editing.name}` : "New SMTP relay"}
-        description="Credentials are encrypted at rest by the backend."
+        title={editing ? `Edit ${editing.name}` : "New relay"}
+        description="Credentials are encrypted at rest by the backend. HTTP provider uses RESEND_API_KEY from environment."
         size="lg"
         footer={
           <>
@@ -423,6 +428,17 @@ export function RelayPage() {
               />
             </div>
             <div>
+              <Label htmlFor="relay-provider">Provider</Label>
+              <Select
+                id="relay-provider"
+                value={form.provider}
+                onChange={(event) => setForm({ ...form, provider: event.target.value as Provider })}
+              >
+                <option value="smtp">SMTP</option>
+                <option value="http">HTTP (Resend)</option>
+              </Select>
+            </div>
+            <div>
               <Label htmlFor="relay-sender">Sender address</Label>
               <Input
                 id="relay-sender"
@@ -433,63 +449,67 @@ export function RelayPage() {
                 placeholder="noreply@example.com"
               />
             </div>
-            <div>
-              <Label htmlFor="relay-host">Host</Label>
-              <Input
-                id="relay-host"
-                required
-                value={form.host}
-                onChange={(event) => setForm({ ...form, host: event.target.value })}
-                placeholder="smtp.example.com"
-              />
-            </div>
-            <div>
-              <Label htmlFor="relay-port">Port</Label>
-              <Input
-                id="relay-port"
-                type="number"
-                min={1}
-                max={65535}
-                required
-                value={form.port}
-                onChange={(event) => setForm({ ...form, port: event.target.value })}
-              />
-            </div>
-            <div>
-              <Label htmlFor="relay-username">Username</Label>
-              <Input
-                id="relay-username"
-                autoComplete="off"
-                value={form.username}
-                onChange={(event) => setForm({ ...form, username: event.target.value })}
-                placeholder="Optional"
-              />
-            </div>
-            <div>
-              <Label htmlFor="relay-password">Password</Label>
-              <Input
-                id="relay-password"
-                type="password"
-                autoComplete="new-password"
-                value={form.password}
-                onChange={(event) => setForm({ ...form, password: event.target.value })}
-                placeholder={editing?.has_password ? "Leave blank to keep current" : "Optional"}
-              />
-            </div>
-            <div>
-              <Label htmlFor="relay-encryption">Encryption</Label>
-              <Select
-                id="relay-encryption"
-                value={form.encryption}
-                onChange={(event) =>
-                  setForm({ ...form, encryption: event.target.value as Encryption })
-                }
-              >
-                <option value="none">None</option>
-                <option value="starttls">STARTTLS</option>
-                <option value="ssl">SSL / TLS</option>
-              </Select>
-            </div>
+            {form.provider === "smtp" && (
+              <>
+                <div>
+                  <Label htmlFor="relay-host">Host</Label>
+                  <Input
+                    id="relay-host"
+                    required
+                    value={form.host}
+                    onChange={(event) => setForm({ ...form, host: event.target.value })}
+                    placeholder="smtp.example.com"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="relay-port">Port</Label>
+                  <Input
+                    id="relay-port"
+                    type="number"
+                    min={1}
+                    max={65535}
+                    required
+                    value={form.port}
+                    onChange={(event) => setForm({ ...form, port: event.target.value })}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="relay-username">Username</Label>
+                  <Input
+                    id="relay-username"
+                    autoComplete="off"
+                    value={form.username}
+                    onChange={(event) => setForm({ ...form, username: event.target.value })}
+                    placeholder="Optional"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="relay-password">Password</Label>
+                  <Input
+                    id="relay-password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={form.password}
+                    onChange={(event) => setForm({ ...form, password: event.target.value })}
+                    placeholder={editing?.has_password ? "Leave blank to keep current" : "Optional"}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="relay-encryption">Encryption</Label>
+                  <Select
+                    id="relay-encryption"
+                    value={form.encryption}
+                    onChange={(event) =>
+                      setForm({ ...form, encryption: event.target.value as Encryption })
+                    }
+                  >
+                    <option value="none">None</option>
+                    <option value="starttls">STARTTLS</option>
+                    <option value="ssl">SSL / TLS</option>
+                  </Select>
+                </div>
+              </>
+            )}
             <div>
               <Label htmlFor="relay-timeout">Timeout (seconds)</Label>
               <Input
