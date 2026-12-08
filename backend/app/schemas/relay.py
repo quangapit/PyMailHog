@@ -15,6 +15,8 @@ class RelayConfigIn(BaseModel):
     port: int = Field(ge=1, le=65535)
     username: str = ""
     password: str = ""
+    # Resend API key for provider == "http"; blank keeps the stored key (or env fallback).
+    api_key: str = Field(default="", max_length=512)
     encryption: Encryption = "starttls"
     provider: Provider = "smtp"
     sender: EmailStr = "noreply@pymailhog.dev"
@@ -36,6 +38,7 @@ class RelayConfigOut(BaseModel):
     timeout: int
     is_default: bool
     has_password: bool
+    has_api_key: bool = False
     created_at: datetime | None = None
 
 

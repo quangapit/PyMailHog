@@ -38,6 +38,7 @@ def _to_out(relay) -> RelayConfigOut:
         timeout=relay.timeout,
         is_default=relay.is_default,
         has_password=bool(relay.password_enc),
+        has_api_key=bool(getattr(relay, "api_key_enc", "")),
         created_at=relay.created_at,
     )
 
@@ -88,6 +89,7 @@ async def create_relay(
         port=body.port,
         username=body.username,
         password_enc=encrypt_secret(body.password),
+        api_key_enc=encrypt_secret(body.api_key.strip()),
         encryption=body.encryption,
         provider=body.provider,
         sender=str(body.sender),
@@ -132,6 +134,8 @@ async def update_relay(
     }
     if body.password:
         fields["password_enc"] = encrypt_secret(body.password)
+    if body.api_key.strip():
+        fields["api_key_enc"] = encrypt_secret(body.api_key.strip())
     relay = await repo.update(relay, **fields)
     await record_audit(
         session,
@@ -206,6 +210,7 @@ async def send_mail(
         subject=body.subject,
         body=body.body,
         timeout=relay.timeout,
+        api_key=decrypt_secret(getattr(relay, "api_key_enc", "") or ""),
     )
     session.add(
         RelayLog(
@@ -238,6 +243,14 @@ async def test_saved(
     relay = await RelayRepository(session).get(relay_id)
     if not relay:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Relay not found")
+    if relay.provider == "http":
+        configured = bool(
+            decrypt_secret(getattr(relay, "api_key_enc", "") or "") or relay_service.RESEND_API_KEY
+        )
+        return RelayResult(
+            ok=configured,
+            detail="Resend API key configured" if configured else "RESEND_API_KEY not configured",
+        )
     return await relay_service.test_connection(
         host=relay.host,
         port=relay.port,
@@ -270,6 +283,7 @@ async def send_test(
         sender=relay.sender,
         recipient=to,
         timeout=relay.timeout,
+        api_key=decrypt_secret(getattr(relay, "api_key_enc", "") or ""),
     )
     session.add(
         RelayLog(

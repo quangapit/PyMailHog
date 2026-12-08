@@ -149,6 +149,7 @@ export interface Relay {
   timeout: number;
   is_default: boolean;
   has_password: boolean;
+  has_api_key: boolean;
   created_at: string | null;
 }
 
@@ -158,6 +159,7 @@ export interface RelayInput {
   port: number;
   username: string;
   password: string;
+  api_key: string;
   encryption: Encryption;
   provider: Provider;
   sender: string;

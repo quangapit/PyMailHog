@@ -15,6 +15,8 @@ class RelayConfig(Base, TimestampMixin):
     port: Mapped[int] = mapped_column(Integer, nullable=False)
     username: Mapped[str] = mapped_column(String(255), default="", nullable=False)
     password_enc: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    # Encrypted Resend API key used when provider == "http" (blank = env RESEND_API_KEY).
+    api_key_enc: Mapped[str] = mapped_column(Text, default="", nullable=False)
     # none | starttls | ssl
     encryption: Mapped[str] = mapped_column(String(16), default="starttls", nullable=False)
     # smtp | http

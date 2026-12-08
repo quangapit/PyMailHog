@@ -66,6 +66,7 @@ async def outgoing_smtp(
             timeout=r.timeout,
             is_default=r.is_default,
             has_password=bool(r.password_enc),
+            has_api_key=bool(getattr(r, "api_key_enc", "")),
             created_at=r.created_at,
         )
         for r in relays

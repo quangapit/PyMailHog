@@ -35,6 +35,7 @@ interface RelayForm {
   port: string;
   username: string;
   password: string;
+  api_key: string;
   encryption: Encryption;
   provider: Provider;
   sender: string;
@@ -48,6 +49,7 @@ const EMPTY_FORM: RelayForm = {
   port: "587",
   username: "",
   password: "",
+  api_key: "",
   encryption: "starttls",
   provider: "smtp",
   sender: "noreply@pymailhog.dev",
@@ -62,6 +64,7 @@ function formFromRelay(relay: Relay): RelayForm {
     port: String(relay.port),
     username: relay.username,
     password: "",
+    api_key: "",
     encryption: relay.encryption,
     provider: relay.provider,
     sender: relay.sender,
@@ -73,10 +76,12 @@ function formFromRelay(relay: Relay): RelayForm {
 function toPayload(form: RelayForm): RelayInput {
   return {
     name: form.name.trim(),
-    host: form.host.trim(),
+    // HTTP relays have no SMTP host in the form; keep the API schema satisfied.
+    host: form.provider === "http" ? form.host.trim() || "api.resend.com" : form.host.trim(),
     port: Number(form.port) || 587,
     username: form.username.trim(),
     password: form.password,
+    api_key: form.api_key.trim(),
     encryption: form.encryption,
     provider: form.provider,
     sender: form.sender.trim(),
@@ -157,6 +162,7 @@ export function RelayPage() {
         port: relay.port,
         username: relay.username,
         password: "",
+        api_key: "",
         encryption: relay.encryption,
         provider: relay.provider,
         sender: relay.sender,
@@ -251,19 +257,32 @@ export function RelayPage() {
                           <div>
                             <p className="text-xs font-medium text-foreground">{relay.name}</p>
                             <p className="text-[10px] text-muted">
-                              {relay.has_password && <Lock className="mr-0.5 inline h-2.5 w-2.5" />}
-                              {relay.username || "No auth"} · created {formatDate(relay.created_at)}
+                              {(relay.has_password || relay.has_api_key) && (
+                                <Lock className="mr-0.5 inline h-2.5 w-2.5" />
+                              )}
+                              {relay.provider === "http"
+                                ? relay.has_api_key
+                                  ? "Resend API key saved"
+                                  : "No API key (env fallback)"
+                                : relay.username || "No auth"}{" "}
+                              · created {formatDate(relay.created_at)}
                             </p>
                           </div>
                         </div>
                       </TD>
                       <TD className="whitespace-nowrap font-mono text-[11px] text-muted">
-                        {relay.host}:{relay.port}
+                        {relay.provider === "http" ? "api.resend.com" : `${relay.host}:${relay.port}`}
                       </TD>
                       <TD className="max-w-[180px] truncate text-xs text-muted">{relay.sender}</TD>
                       <TD>
-                        <Badge variant={relay.encryption === "none" ? "warning" : "success"}>
-                          {relay.encryption}
+                        <Badge
+                          variant={
+                            relay.provider === "http" || relay.encryption !== "none"
+                              ? "success"
+                              : "warning"
+                          }
+                        >
+                          {relay.provider === "http" ? "http" : relay.encryption}
                         </Badge>
                       </TD>
                       <TD>
@@ -340,13 +359,17 @@ export function RelayPage() {
                     <div>
                       <p className="text-sm font-medium text-foreground">{relay.name}</p>
                       <p className="font-mono text-[11px] text-muted">
-                        {relay.host}:{relay.port}
+                        {relay.provider === "http" ? "api.resend.com" : `${relay.host}:${relay.port}`}
                       </p>
                     </div>
                     <div className="flex flex-wrap justify-end gap-1">
                       {relay.is_default && <Badge variant="info">Default</Badge>}
-                      <Badge variant={relay.encryption === "none" ? "warning" : "success"}>
-                        {relay.encryption}
+                      <Badge
+                        variant={
+                          relay.provider === "http" || relay.encryption !== "none" ? "success" : "warning"
+                        }
+                      >
+                        {relay.provider === "http" ? "http" : relay.encryption}
                       </Badge>
                     </div>
                   </div>
@@ -402,7 +425,7 @@ export function RelayPage() {
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
         title={editing ? `Edit ${editing.name}` : "New relay"}
-        description="Credentials are encrypted at rest by the backend. HTTP provider uses RESEND_API_KEY from environment."
+        description="Credentials are encrypted at rest by the backend."
         size="lg"
         footer={
           <>
@@ -449,6 +472,23 @@ export function RelayPage() {
                 placeholder="noreply@example.com"
               />
             </div>
+            {form.provider === "http" && (
+              <div>
+                <Label htmlFor="relay-api-key">Resend API key</Label>
+                <Input
+                  id="relay-api-key"
+                  type="password"
+                  autoComplete="new-password"
+                  value={form.api_key}
+                  onChange={(event) => setForm({ ...form, api_key: event.target.value })}
+                  placeholder={
+                    editing?.has_api_key
+                      ? "Leave blank to keep current"
+                      : "re_... (blank = RESEND_API_KEY env)"
+                  }
+                />
+              </div>
+            )}
             {form.provider === "smtp" && (
               <>
                 <div>
@@ -538,7 +578,13 @@ export function RelayPage() {
         open={Boolean(testTarget)}
         onClose={() => setTestTarget(null)}
         title="Send a test email"
-        description={testTarget ? `Send through ${testTarget.name} (${testTarget.host}:${testTarget.port}).` : undefined}
+        description={
+          testTarget
+            ? testTarget.provider === "http"
+              ? `Send through ${testTarget.name} via Resend.`
+              : `Send through ${testTarget.name} (${testTarget.host}:${testTarget.port}).`
+            : undefined
+        }
         size="sm"
         footer={
           <>

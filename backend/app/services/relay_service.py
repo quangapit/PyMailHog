@@ -77,16 +77,18 @@ async def send_http(
     subject: str,
     body: str,
     timeout: int = 30,
+    api_key: str = "",
 ) -> RelayResult:
-    """Send via HTTP email API (Resend). SMTP connection fields are ignored."""
-    if not RESEND_API_KEY:
+    """Send via HTTP email API (Resend). Per-relay api_key wins over env RESEND_API_KEY."""
+    key = api_key or RESEND_API_KEY
+    if not key:
         return RelayResult(ok=False, detail="RESEND_API_KEY not configured")
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
             resp = await client.post(
                 RESEND_API_URL,
                 headers={
-                    "Authorization": f"Bearer {RESEND_API_KEY}",
+                    "Authorization": f"Bearer {key}",
                     "Content-Type": "application/json",
                 },
                 json={
@@ -120,6 +122,7 @@ async def send_raw(
     raw: bytes,
     timeout: int = 30,
     max_attempts: int = MAX_ATTEMPTS,
+    api_key: str = "",
 ) -> RelayResult:
     if provider == "http":
         # HTTP provider does not use SMTP; reconstruct fields from the raw MIME.
@@ -154,6 +157,7 @@ async def send_raw(
             subject=subject or "",
             body=body,
             timeout=timeout,
+            api_key=api_key,
         )
 
     last_error = ""
@@ -189,6 +193,7 @@ async def send_composed(
     subject: str,
     body: str,
     timeout: int = 30,
+    api_key: str = "",
 ) -> RelayResult:
     msg = EmailMessage()
     msg["From"] = sender
@@ -208,6 +213,7 @@ async def send_composed(
         raw=msg.as_bytes(),
         timeout=timeout,
         max_attempts=1,
+        api_key=api_key,
     )
 
 
@@ -235,6 +241,7 @@ async def relay_message(
         recipient=recipient,
         raw=record.raw.encode("utf-8", errors="replace"),
         timeout=relay.timeout,
+        api_key=decrypt_secret(getattr(relay, "api_key_enc", "") or ""),
     )
     if result.ok:
         await storage.update(message_id, {"is_forwarded": True})
@@ -260,6 +267,7 @@ async def send_test_email(
     sender: str,
     recipient: str,
     timeout: int = 15,
+    api_key: str = "",
 ) -> RelayResult:
     subject = "PyMailHog SMTP relay test"
     body = "This is a test message sent by PyMailHog to verify SMTP relay settings."
@@ -275,6 +283,7 @@ async def send_test_email(
             subject=subject,
             body=body,
             timeout=timeout,
+            api_key=api_key,
         )
     msg = EmailMessage()
     msg["From"] = sender
