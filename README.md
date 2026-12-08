@@ -102,25 +102,7 @@ Hai provider được hỗ trợ:
 | `smtp` | VPS / máy chủ riêng | Kết nối SMTP tiêu chỉ. **Không hoạt động trên Render** vì Render chặn cổng outbound 587. |
 | `http` | Render (khuyên dùng) | Gửi qua HTTP API (Resend). Không cần mở cổng SMTP, hoạt động ổn định trên Render. |
 
-### Ví dụ 1 — Trên Render (khuyên dùng)
-
-1. Tạo tài khoản [Resend](https://resend.com), lấy `RESEND_API_KEY`.
-2. Thiết lập env var trên Render: `RESEND_API_KEY=re_xxxxxxxxxxxx`.
-3. Trong UI PyMailHog → Settings → Relay, thêm relay mới:
-   - Tên: `resend`
-   - Provider: `http`
-   - Host/Port/Encryption: để trống (bỏ qua với provider `http`)
-   - Username/Password: để trống (bỏ qua với provider `http`)
-   - Sender: `onboarding@resend.dev` (hoặc domain đã xác thực trên Resend)
-4. Ấn **Test connection**, sau đó **Send test mail**.
-
-Nếu chọn provider `smtp` trên Render, bạn sẽ gặp lỗi:
-```
-Timed out connecting to smtp.gmail.com on port 587
-```
-đó là do Render chặn cổng outbound SMTP — hãy chuyển sang provider `http`.
-
-### Ví dụ 2 — Trên VPS (SMTP Gmail)
+### Ví dụ 1 — Trên VPS (SMTP Gmail)
 
 1. Bật 2-Step Verification trên Google Account, tạo **App Password** (không dùng mật khẩu thường).
 2. Thiết lập env var trên VPS:
